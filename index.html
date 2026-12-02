@@ -81,11 +81,31 @@ input[type=text],input[type=number]{font:16px Inter,sans-serif;color:var(--ink);
 .ebar{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .primary{background:var(--fill);color:#0a1a33;border-color:var(--fill);font-weight:600}
 .note{font-size:13px;color:var(--soft);margin:4px 0 10px}
+.login.hidden{display:none}
+.login{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;place-items:center;padding:20px;overflow:auto}
+.login form{width:min(380px,100%);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:26px;display:grid;gap:12px}
+.login img{width:100%;max-width:300px;justify-self:center;margin-bottom:6px}
+.login label{font-size:14px;color:var(--soft);display:grid;gap:4px}
+.login input{font:16px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;min-height:46px;padding:0 12px;width:100%}
+.login .msg{font-size:14px;color:var(--soft);min-height:1.2em}
+.login .msg.warn{color:var(--acc)}
+.login .link{background:none;border:none;color:var(--soft);text-decoration:underline;min-height:36px}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
 @media(max-width:600px){.block{grid-template-columns:minmax(0,1fr)}.time{padding-top:0}.week{gap:4px}}
 </style>
 </head>
 <body>
+<div class="login hidden" id="login">
+  <form id="loginForm" novalidate>
+    <img src="img/marca.png" alt="RodriguesWeb">
+    <h2 id="loginTitle">Entrar no painel</h2>
+    <label>E-mail<input type="email" id="lgEmail" autocomplete="email" required></label>
+    <label>Senha<input type="password" id="lgPass" autocomplete="current-password" minlength="6" required></label>
+    <button type="submit" class="primary" id="lgBtn">Entrar</button>
+    <button type="button" class="link" id="lgToggle">Primeiro acesso? Criar minha conta</button>
+    <div class="msg" id="lgMsg" role="status"></div>
+  </form>
+</div>
 <div class="hero" role="img" aria-label="RodriguesWeb: sua presença digital, nossa missão"></div>
 <div class="wrap">
   <header>
@@ -97,6 +117,7 @@ input[type=text],input[type=number]{font:16px Inter,sans-serif;color:var(--ink);
       <button id="prev" aria-label="Dia anterior">← Anterior</button>
       <button id="today">Hoje</button>
       <button id="next" aria-label="Próximo dia">Próximo →</button>
+      <button id="logout" class="hidden" title="Sair da conta">Sair</button>
     </nav>
   </header>
 
@@ -138,6 +159,7 @@ input[type=text],input[type=number]{font:16px Inter,sans-serif;color:var(--ink);
   </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 {
 const DIAS=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
@@ -176,7 +198,7 @@ let db=null, dayDoc={done:{},extras:[]}, weekVals={}, goals={}, weekDays={};
 let unDay=null, unWeek=null, unDays=null, timer=null;
 const queues={};
 const write=(path,data)=>{ if(!db) return Promise.resolve();
-  const run=()=>db.doc(path).set(data).then(()=>setStatus('Salvo neste navegador'),e=>setStatus(e.code==='quota_exceeded'?'Espaço do banco cheio: não foi possível salvar.':'Não foi possível salvar agora. Tente de novo.',true));
+  const run=()=>db.doc(path).set(data).then(()=>setStatus('Salvo e sincronizado'),e=>setStatus(e.code==='quota_exceeded'?'Espaço do banco cheio: não foi possível salvar.':'Não foi possível salvar agora. Tente de novo.',true));
   queues[path]=(queues[path]||Promise.resolve()).then(run,run); return queues[path]; };
 const setStatus=(t,warn)=>{const s=$('status');s.textContent=t;s.classList.toggle('warn',!!warn)};
 
@@ -282,7 +304,7 @@ function subscribe(){
   if(!db)return;
   const dk=key(cur), wk=key(monday(cur));
   if(unDay)unDay(); arm();
-  unDay=db.doc(`dias/${dk}`).onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(timer);setStatus('Dados salvos neste navegador')}
+  unDay=db.doc(`dias/${dk}`).onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(timer);setStatus('Sincronizado entre seus aparelhos')}
     dayDoc=s.exists?JSON.parse(JSON.stringify(s.data())):{done:{},extras:[]};renderDay()},e=>{clearTimeout(timer);setStatus('Não foi possível carregar este dia.',true)});
   if(unWeek&&unWeek.wk===wk)return;
   if(unWeek)unWeek.stop(); if(unDays)unDays();
@@ -292,32 +314,85 @@ function subscribe(){
 }
 function go(d){if(draft)closeEditor();cur=d;dayDoc={done:{},extras:[]};renderDay();renderWeek();subscribe()}
 
-// Armazenamento local (localStorage): os dados ficam salvos neste navegador e neste aparelho.
-function localDB(){
-  try{localStorage.setItem('rw:test','1');localStorage.removeItem('rw:test')}catch(e){return null}
-  const P='rw:', subs=new Set(), notify=()=>subs.forEach(f=>f());
-  window.addEventListener('storage',notify);
-  const snap=(id,v)=>({id,exists:v!=null,data:()=>v==null?undefined:JSON.parse(v),metadata:{fromCache:false,hasPendingWrites:false}});
-  const listen=fire=>{subs.add(fire);setTimeout(fire,0);return()=>subs.delete(fire)};
+// Dados no Supabase: sincronizados entre notebook e celular (login com e-mail e senha).
+const SB_URL='https://qythhqnazqslhcfgztsc.supabase.co', SB_KEY='sb_publishable_1H7Za6EkhbWi35TAq2GUgw_DKvByWos', T='painel';
+function supaDB(sb,uid){
+  const ls=new Map(), pending={}; let n=0;
+  const clone=d=>d==null?d:JSON.parse(JSON.stringify(d));
+  const snap=(id,d)=>({id,exists:d!=null,data:()=>clone(d),metadata:{fromCache:false,hasPendingWrites:false}});
+  const add=l=>{const k=++n;ls.set(k,l);l.refresh();return()=>ls.delete(k)};
+  const push=(p,d)=>ls.forEach(l=>l.local(p,d));
+  sb.channel('painel-'+uid).on('postgres_changes',{event:'*',schema:'public',table:T,filter:'user_id=eq.'+uid},pl=>{
+    const row=(pl.new&&pl.new.path)?pl.new:pl.old; if(!row||!row.path||pending[row.path])return;
+    push(row.path,pl.eventType==='DELETE'?null:pl.new.data)}).subscribe();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)ls.forEach(l=>l.refresh())});
   return{
-    doc(p){return{
-      async get(){return snap(p.split('/').pop(),localStorage.getItem(P+p))},
-      async set(d){localStorage.setItem(P+p,JSON.stringify(d));notify()},
-      onSnapshot(next){return listen(()=>next(snap(p.split('/').pop(),localStorage.getItem(P+p))))}
+    doc(p){const id=p.split('/').pop();return{
+      async get(){const{data,error}=await sb.from(T).select('data').eq('path',p).maybeSingle();if(error)throw error;return snap(id,data?data.data:null)},
+      async set(d){pending[p]=(pending[p]||0)+1;push(p,clone(d));
+        try{const{error}=await sb.from(T).upsert({user_id:uid,path:p,data:d,updated_at:new Date().toISOString()});if(error)throw error}
+        finally{pending[p]--}},
+      onSnapshot(next,err){return add({
+        refresh:async()=>{if(pending[p])return;const{data,error}=await sb.from(T).select('data').eq('path',p).maybeSingle();if(error){err&&err(error);return}next(snap(id,data?data.data:null))},
+        local:(path,d)=>{if(path===p)next(snap(id,d))}})}
     }},
-    collection(c){return{where(f,op,val){return{onSnapshot(next){return listen(()=>{const docs=[];
-      for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(P+c+'/')){const v=localStorage.getItem(k),o=JSON.parse(v);if(o&&o[f]===val)docs.push(snap(k.slice(P.length+c.length+1),v))}}
-      next({docs,size:docs.length,empty:!docs.length,metadata:{fromCache:false}})})}}}}}
+    collection(c){const pre=c+'/';return{where(f,op,val){return{onSnapshot(next,err){
+      let cur={};
+      const emit=()=>{const docs=Object.keys(cur).map(k=>snap(k,cur[k]));next({docs,size:docs.length,empty:!docs.length,metadata:{fromCache:false}})};
+      return add({
+        refresh:async()=>{const{data,error}=await sb.from(T).select('path,data').like('path',pre+'%').eq('data->>'+f,String(val));if(error){err&&err(error);return}
+          cur={};data.forEach(r=>cur[r.path.slice(pre.length)]=r.data);emit()},
+        local:(path,d)=>{if(!path.startsWith(pre))return;const k=path.slice(pre.length);if(d&&d[f]===val)cur[k]=d;else delete cur[k];emit()}})
+    }}}}}
   };
 }
+// Leva para a nuvem o que já estava salvo neste navegador (só se a conta ainda estiver vazia).
+async function migrateLocal(sb,uid){
+  try{
+    const rows=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('rw:')&&k!=='rw:test'){try{rows.push({user_id:uid,path:k.slice(3),data:JSON.parse(localStorage.getItem(k))})}catch(e){}}}
+    if(!rows.length)return;
+    const{count}=await sb.from(T).select('path',{count:'exact',head:true});
+    if(count===0){const{error}=await sb.from(T).upsert(rows);if(!error)rows.forEach(r=>localStorage.removeItem('rw:'+r.path))}
+  }catch(e){}
+}
 renderDay();renderWeek();
-(async()=>{
-  db=localDB();
-  if(!db){setStatus('Este navegador bloqueou o armazenamento local: as marcações desta visita não serão salvas.',true);return}
-  db.doc('config/cronograma').onSnapshot(s=>{custom=s.exists?JSON.parse(JSON.stringify(s.data().dias||{})):{};if(!draft){renderDay();renderWeek()}},()=>{});
-  db.doc('config/metas').onSnapshot(s=>{goals=s.exists?{...(s.data().metas||{})}:{};renderWeek()},()=>{});
-  subscribe();
-})();
+if(!window.supabase){setStatus('Não foi possível carregar o sistema de login. Verifique a internet e recarregue a página.',true)}
+else{
+  const sb=window.supabase.createClient(SB_URL,SB_KEY);
+  let started=false, signup=false;
+  const msg=(t,warn)=>{$('lgMsg').textContent=t;$('lgMsg').classList.toggle('warn',!!warn)};
+  const errPt=e=>{const m=(e&&e.message)||'';
+    if(/Invalid login/i.test(m))return'E-mail ou senha incorretos.';
+    if(/not confirmed/i.test(m))return'Confirme seu e-mail pelo link que enviamos antes de entrar.';
+    if(/Database error|Cadastro fechado/i.test(m))return'Cadastro fechado: este painel já tem uma conta. Use "Entrar".';
+    if(/already registered/i.test(m))return'Esse e-mail já tem conta. Use "Entrar".';
+    if(/Password should/i.test(m))return'A senha precisa ter pelo menos 6 caracteres.';
+    if(/rate limit/i.test(m))return'Muitas tentativas. Espere alguns minutos e tente de novo.';
+    return'Não deu certo: '+m};
+  $('lgToggle').addEventListener('click',()=>{signup=!signup;$('loginTitle').textContent=signup?'Criar minha conta':'Entrar no painel';$('lgBtn').textContent=signup?'Criar conta':'Entrar';$('lgToggle').textContent=signup?'Já tenho conta. Entrar':'Primeiro acesso? Criar minha conta';$('lgPass').autocomplete=signup?'new-password':'current-password';msg('')});
+  $('loginForm').addEventListener('submit',async e=>{e.preventDefault();
+    const email=$('lgEmail').value.trim(), password=$('lgPass').value;
+    if(!email||password.length<6){msg('Preencha o e-mail e uma senha com pelo menos 6 caracteres.',true);return}
+    $('lgBtn').disabled=true;msg(signup?'Criando conta…':'Entrando…');
+    try{
+      if(signup){const{data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin}});if(error)throw error;
+        if(!data.session)msg('Conta criada! Abra o link de confirmação que enviamos para '+email+' e depois entre aqui.');}
+      else{const{error}=await sb.auth.signInWithPassword({email,password});if(error)throw error}
+    }catch(err){msg(errPt(err),true)}finally{$('lgBtn').disabled=false}});
+  $('logout').addEventListener('click',async()=>{await sb.auth.signOut();location.reload()});
+  const start=async session=>{
+    if(!session){$('login').classList.remove('hidden');setStatus('Entre na sua conta para ver os dados.');return}
+    if(started)return; started=true;
+    $('login').classList.add('hidden');$('logout').classList.remove('hidden');setStatus('Carregando…');
+    const uid=session.user.id;
+    await migrateLocal(sb,uid);
+    db=supaDB(sb,uid);
+    db.doc('config/cronograma').onSnapshot(s=>{custom=s.exists?JSON.parse(JSON.stringify(s.data().dias||{})):{};if(!draft){renderDay();renderWeek()}},()=>{});
+    db.doc('config/metas').onSnapshot(s=>{goals=s.exists?{...(s.data().metas||{})}:{};renderWeek()},()=>{});
+    subscribe();
+  };
+  sb.auth.onAuthStateChange((ev,session)=>{if(ev==='INITIAL_SESSION'||ev==='SIGNED_IN')setTimeout(()=>start(session),0)});
+}
 }
 </script>
 </body>
