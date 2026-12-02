@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel RodriguesWeb</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%23070d1a%27/%3E%3Cpath d=%27M18 44 L26 20 L32 33 L38 20 L46 44%27 fill=%27none%27 stroke=%27%23c49a5d%27 stroke-width=%274%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3Ccircle cx=%2732%27 cy=%2744%27 r=%273%27 fill=%27%23c49a5d%27/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Sora:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ferramenta de trabalho diária, direta, sem enfeite
+   IDEA: a agenda de bolso de quem vende e produz: horários grandes à esquerda, tarefas riscadas à direita
+   PICTURE: o checklist do dia com o anel de progresso; ao lado, as metas da semana como réguas
+   COLOUR and TYPE: gelo #dff1f7, tinta #06222e, rosa #ff2e7e só no que falta/destaque; Space Grotesk + Inter
+   LAYOUT: dia à esquerda (largo), semana à direita; abaixo de 900px empilha */
+:root{color-scheme:dark;--bg:#0a1a33;--card:#10244a;--ink:#eef3fb;--soft:#a9b8d3;--line:#203d6b;--acc:#ff7a59;--ok:#3b7bf0;--fill:#d18a3e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(8px,2vw,24px) max(4vw,16px) clamp(18px,3vw,40px)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-bottom:22px}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0;font-weight:700;letter-spacing:-.01em}
+.sub{color:var(--soft);font-size:15px}
+.hero{background:#0a1a33 url(img/marca.png) center/contain no-repeat;height:clamp(140px,26vw,300px);margin:0 auto 8px;max-width:1240px}
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:10px;color:var(--ink);text-decoration:none}
+.brand .mk{display:flex;width:40px;height:40px;align-items:center;justify-content:center;border-radius:12px;background:rgba(196,154,93,.15);box-shadow:inset 0 0 0 1px rgba(196,154,93,.35);color:#c49a5d;flex:none}
+.brand .wm{font:700 19px Sora,"Space Grotesk",sans-serif;letter-spacing:-.01em}
+.nav{display:flex;gap:8px;margin-inline-start:auto;flex-wrap:wrap}
+button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer}
+button:hover{border-color:var(--ink)}button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:22px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(16px,2.4vw,26px)}
+h2{font-size:22px;margin:0 0 4px;font-weight:700}
+.dayhead{display:flex;align-items:center;gap:18px;margin-bottom:12px}
+.ring{width:84px;height:84px;flex:none}
+.ring .pct{font:700 20px "Space Grotesk",sans-serif;fill:var(--ink)}
+.block{display:grid;grid-template-columns:76px minmax(0,1fr);gap:4px 14px;padding:12px 0;border-top:1px solid var(--line)}
+.time{font:700 15px "Space Grotesk",sans-serif;white-space:nowrap;padding-top:10px}
+.time small{display:block;font:400 12px Inter,sans-serif;color:var(--soft)}
+.task{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer;border-radius:10px;padding:4px 8px;margin-inline-start:-8px}
+.task:hover{background:color-mix(in srgb,var(--line) 45%,transparent)}
+.task input{appearance:none;width:24px;height:24px;flex:none;border:2px solid var(--ink);border-radius:7px;display:grid;place-content:center;margin:0;cursor:pointer;background:transparent}
+.task input:checked{background:var(--fill)}
+.task input:checked::after{content:"";width:6px;height:11px;border:solid #0a1a33;border-width:0 3px 3px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.task input:checked+span{text-decoration:line-through;color:var(--soft)}
+.del{margin-inline-start:auto;min-height:36px;padding:0 10px;font-size:13px;color:var(--soft)}
+.add{display:flex;gap:8px;margin-top:14px}
+input[type=text],input[type=number]{font:16px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;width:100%}
+.free{padding:24px 0;color:var(--soft)}
+.status{font-size:13px;color:var(--soft);margin-top:12px}
+.status.warn{color:var(--acc)}
+.metric{padding:12px 0;border-top:1px solid var(--line)}
+.mrow{display:flex;align-items:center;gap:10px}
+.mname{font-weight:600;font-size:15px}
+.mval{margin-inline-start:auto;font:700 18px "Space Grotesk",sans-serif;white-space:nowrap;text-align:right}
+.mval small{font:400 13px Inter,sans-serif;color:var(--soft)}
+.bar{height:10px;border-radius:6px;background:color-mix(in srgb,var(--line) 70%,transparent);margin:8px 0 2px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--fill);border-radius:6px;transition:width .3s}
+.bar i.done{background:var(--ok)}.bar i.over{background:var(--acc)}
+.step{display:flex;gap:6px;margin-top:6px}
+.step button{min-width:44px;padding:0}
+.step input{width:96px;text-align:right}
+.week{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:12px}
+.wd{text-align:center;font-size:12px;color:var(--soft);background:none;border:1px solid transparent;padding:6px 2px;min-height:auto}
+.wd.on{border-color:var(--ink);color:var(--ink)}
+.wd .col{height:56px;border-radius:8px;background:color-mix(in srgb,var(--line) 60%,transparent);position:relative;overflow:hidden;margin-bottom:4px}
+.wd .col i{position:absolute;inset:auto 0 0;background:var(--fill)}
+.wd b{display:block;color:var(--ink);font:700 14px "Space Grotesk",sans-serif}
+.edit{margin-top:14px;width:100%}
+.goals{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:8px 10px;align-items:center;margin-top:10px}
+.hidden{display:none}
+.dayhead .editbtn{margin-inline-start:auto}
+.eb{border-top:1px solid var(--line);padding:14px 0}
+.ehead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.ehead input{width:110px}
+.ehead .sp{color:var(--soft);font-size:14px}
+.erow{display:flex;gap:8px;margin-bottom:8px}
+.erow input{flex:1}
+.small{min-height:40px;padding:0 12px;font-size:14px}
+.ebar{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.primary{background:var(--fill);color:#0a1a33;border-color:var(--fill);font-weight:600}
+.note{font-size:13px;color:var(--soft);margin:4px 0 10px}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+@media(max-width:600px){.block{grid-template-columns:minmax(0,1fr)}.time{padding-top:0}.week{gap:4px}}
+</style>
+</head>
+<body>
+<div class="hero" role="img" aria-label="RodriguesWeb: sua presença digital, nossa missão"></div>
+<div class="wrap">
+  <header>
+    <div>
+      <h1 id="title">Hoje</h1>
+      <div class="sub" id="subtitle">Checklist do dia e metas da semana</div>
+    </div>
+    <nav class="nav" aria-label="Navegar entre dias">
+      <button id="prev" aria-label="Dia anterior">← Anterior</button>
+      <button id="today">Hoje</button>
+      <button id="next" aria-label="Próximo dia">Próximo →</button>
+    </nav>
+  </header>
+
+  <div class="grid">
+    <section class="card" aria-labelledby="dayTitle">
+      <div class="dayhead">
+        <svg class="ring" viewBox="0 0 84 84" aria-hidden="true">
+          <circle cx="42" cy="42" r="34" fill="none" stroke="var(--line)" stroke-width="9"/>
+          <circle id="arc" cx="42" cy="42" r="34" fill="none" stroke="var(--fill)" stroke-width="9" stroke-linecap="round" transform="rotate(-90 42 42)" stroke-dasharray="0 214"/>
+          <text id="pct" class="pct" x="42" y="49" text-anchor="middle">0%</text>
+        </svg>
+        <div>
+          <h2 id="dayTitle">Tarefas do dia</h2>
+          <div class="sub" id="dayCount">0 de 0 feitas</div>
+        </div>
+        <button type="button" class="editbtn small" id="editDay" aria-expanded="false">Editar tarefas</button>
+      </div>
+      <div id="blocks"></div>
+      <div id="editor" class="hidden"></div>
+      <form class="add" id="addForm">
+        <label class="hidden" for="newTask">Nova tarefa</label>
+        <input type="text" id="newTask" placeholder="Adicionar tarefa extra para este dia" maxlength="120">
+        <button type="submit">Adicionar</button>
+      </form>
+      <div class="status" id="status">Carregando…</div>
+    </section>
+
+    <section class="card" aria-labelledby="weekTitle">
+      <h2 id="weekTitle">Metas da semana</h2>
+      <div class="sub" id="weekRange"></div>
+      <div class="week" id="week"></div>
+      <div id="metrics"></div>
+      <button class="edit" id="editBtn" aria-expanded="false">Editar metas</button>
+      <form id="goalForm" class="hidden">
+        <div class="goals" id="goalFields"></div>
+        <button type="submit" class="edit">Salvar metas</button>
+      </form>
+    </section>
+  </div>
+</div>
+
+<script>
+{
+const DIAS=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+const MESES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const B=(h,f,list)=>({h,f,list});
+const RESP='Responder mensagens e follow-ups do dia', PROSP='Prospecção: 20 novas abordagens', REUN='Reuniões de venda e propostas', PROD='Produção de sites', PLAN='Atualizar planilha de leads';
+const SCHED={
+ 1:[B('08:00','08:30',['Planejar a semana: metas, sites em produção, agenda']),B('08:30','10:30',['Montar lista nova de leads (Google Maps)']),B('10:30','12:00',[PROSP]),B('13:30','16:00',[PROD]),B('16:00','16:45',['Conteúdo: roteiro dos posts da semana']),B('16:45','17:00',[PLAN])],
+ 2:[B('08:00','08:30',[RESP]),B('08:30','10:30',[PROSP]),B('10:30','12:00',[REUN]),B('13:30','16:00',[PROD]),B('16:00','16:45',['Conteúdo: postar e responder comentários']),B('16:45','17:00',[PLAN])],
+ 3:[B('08:00','08:30',[RESP]),B('08:30','10:30',[PROSP]),B('10:30','12:00',[REUN]),B('13:30','16:00',[PROD]),B('16:00','16:45',['Pós-venda: check-in com clientes (7 e 30 dias)']),B('16:45','17:00',[PLAN])],
+ 4:[B('08:00','08:30',[RESP]),B('08:30','10:30',[PROSP]),B('10:30','12:00',[REUN]),B('13:30','16:00',[PROD]),B('16:00','16:45',['Conteúdo: postar e responder comentários']),B('16:45','17:00',[PLAN])],
+ 5:[B('08:00','08:30',[RESP]),B('08:30','10:30',['Follow-up de todos que não responderam na semana']),B('10:30','12:00',[REUN]),B('13:30','16:00',['Revisões e entregas de sites']),B('16:00','16:45',['Financeiro: cobranças, recebimentos, fechamento']),B('16:45','17:00',['Revisar e preencher os indicadores da semana'])],
+ 6:[B('Opcional','2 horas',['Gravar os vídeos da semana seguinte','Agendar o post de sábado'])],
+ 0:[]
+};
+const METRICS=[
+ {k:'abord',n:'Novas abordagens enviadas',def:80,step:true},
+ {k:'resp',n:'Respostas recebidas',def:10,step:true},
+ {k:'reun',n:'Reuniões de venda',def:3,step:true},
+ {k:'prop',n:'Propostas enviadas',def:2,step:true},
+ {k:'fech',n:'Sites fechados',def:1,step:true},
+ {k:'prodn',n:'Sites em produção (limite)',def:2,step:true,limit:true},
+ {k:'posts',n:'Posts publicados',def:3,step:true},
+ {k:'fat',n:'Faturamento da semana (R$)',def:0,money:true}
+];
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const monday=d=>{const m=new Date(d);m.setHours(12,0,0,0);m.setDate(m.getDate()-((m.getDay()+6)%7));return m};
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const brl=v=>'R$ '+Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:2});
+
+let cur=new Date();cur.setHours(12,0,0,0);
+let db=null, dayDoc={done:{},extras:[]}, weekVals={}, goals={}, weekDays={};
+let unDay=null, unWeek=null, unDays=null, timer=null;
+const queues={};
+const write=(path,data)=>{ if(!db) return Promise.resolve();
+  const run=()=>db.doc(path).set(data).then(()=>setStatus('Salvo neste navegador'),e=>setStatus(e.code==='quota_exceeded'?'Espaço do banco cheio: não foi possível salvar.':'Não foi possível salvar agora. Tente de novo.',true));
+  queues[path]=(queues[path]||Promise.resolve()).then(run,run); return queues[path]; };
+const setStatus=(t,warn)=>{const s=$('status');s.textContent=t;s.classList.toggle('warn',!!warn)};
+
+let custom={};
+function sched(dow){const c=custom[String(dow)];if(Array.isArray(c))return c;return (SCHED[dow]||[]).map((b,bi)=>({h:b.h,f:b.f,tasks:b.list.map((t,ti)=>({id:`b${bi}t${ti}`,t}))}))}
+function tasksFor(d){const out=[];sched(d.getDay()).forEach(b=>(b.tasks||[]).forEach(x=>out.push(x)));return out}
+
+function renderDay(){
+  const d=cur, today=key(new Date())===key(d);
+  $('title').textContent=today?'Hoje':`${DIAS[d.getDay()]}`;
+  $('subtitle').textContent=`${DIAS[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}`;
+  const sch=sched(d.getDay()), done=dayDoc.done||{}, extras=dayDoc.extras||[];
+  let html='';
+  if(!sch.length) html+=`<div class="free">Nenhuma tarefa fixa para ${DIAS[d.getDay()].toLowerCase()} no cronograma. Use "Editar tarefas" para criar, ou adicione uma tarefa extra abaixo.</div>`;
+  sch.forEach(b=>{
+    html+=`<div class="block"><div class="time">${esc(b.h)}<small>${b.f?'até '+esc(b.f):''}</small></div><div>`;
+    (b.tasks||[]).forEach(x=>{html+=`<label class="task"><input type="checkbox" data-id="${esc(x.id)}" ${done[x.id]?'checked':''}><span>${esc(x.t)}</span></label>`});
+    html+=`</div></div>`;
+  });
+  if(extras.length){
+    html+=`<div class="block"><div class="time">Extra<small>do dia</small></div><div>`;
+    extras.forEach(x=>{html+=`<label class="task"><input type="checkbox" data-x="${esc(x.id)}" ${x.done?'checked':''}><span>${esc(x.t)}</span><button type="button" class="del" data-del="${esc(x.id)}" aria-label="Remover tarefa">Remover</button></label>`});
+    html+=`</div></div>`;
+  }
+  $('blocks').innerHTML=html;
+  const total=tasksFor(d).length+extras.length, n=tasksFor(d).filter(t=>done[t.id]).length+extras.filter(x=>x.done).length;
+  const p=total?Math.round(n/total*100):0;
+  $('arc').setAttribute('stroke-dasharray',`${(p/100*213.6).toFixed(1)} 214`);
+  $('pct').textContent=p+'%';
+  $('dayCount').textContent=total?`${n} de ${total} tarefas feitas`:'Sem tarefas no cronograma';
+}
+
+function dayPct(dt,doc){const ts=tasksFor(dt),ex=(doc&&doc.extras)||[],dn=(doc&&doc.done)||{};const t=ts.length+ex.length;return t?Math.round((ts.filter(x=>dn[x.id]).length+ex.filter(x=>x.done).length)/t*100):0}
+
+function renderWeek(){
+  const m=monday(cur), end=addDays(m,5);
+  $('weekRange').textContent=`Semana de ${m.getDate()} ${MESES[m.getMonth()]} a ${end.getDate()} ${MESES[end.getMonth()]}`;
+  let w='';
+  for(let i=0;i<6;i++){const dt=addDays(m,i),k=key(dt),p=dayPct(dt,weekDays[k]);
+    w+=`<button class="wd ${k===key(cur)?'on':''}" data-day="${k}" aria-label="${DIAS[dt.getDay()]}: ${p}% feito"><div class="col"><i style="height:${p}%"></i></div><b>${p}%</b>${DIAS[dt.getDay()].slice(0,3)}</button>`}
+  $('week').innerHTML=w;
+  let h='';
+  METRICS.forEach(mt=>{
+    const v=Number(weekVals[mt.k]||0), g=Number(goals[mt.k]??mt.def);
+    const ratio=g>0?Math.min(v/g,1):0, cls=mt.limit?(v>g?'over':''):(g>0&&v>=g?'done':'');
+    const val=mt.money?`${brl(v)}<small> / ${g>0?brl(g):'meta a definir'}</small>`:`${v}<small> / ${mt.limit?'máx. ':''}${g}</small>`;
+    h+=`<div class="metric"><div class="mrow"><span class="mname">${esc(mt.n)}</span><span class="mval num">${val}</span></div>
+    <div class="bar"><i class="${cls}" style="width:${mt.limit?Math.min(v/(g||1),1)*100:ratio*100}%"></i></div>
+    <div class="step">${mt.step?`<button type="button" data-k="${mt.k}" data-d="-1" aria-label="Diminuir ${esc(mt.n)}">−1</button><button type="button" data-k="${mt.k}" data-d="1" aria-label="Aumentar ${esc(mt.n)}">+1</button>`:''}
+    <label class="hidden" for="in-${mt.k}">${esc(mt.n)}</label><input type="number" min="0" step="${mt.money?'0.01':'1'}" id="in-${mt.k}" data-set="${mt.k}" value="${v}"></div></div>`;
+  });
+  $('metrics').innerHTML=h;
+  $('goalFields').innerHTML=METRICS.map(mt=>`<label for="g-${mt.k}">${esc(mt.n)}</label><input type="number" min="0" step="${mt.money?'0.01':'1'}" id="g-${mt.k}" value="${Number(goals[mt.k]??mt.def)}">`).join('');
+}
+
+let draft=null;
+const uid=()=>'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function openEditor(){draft=JSON.parse(JSON.stringify(sched(cur.getDay())));$('blocks').classList.add('hidden');$('addForm').classList.add('hidden');$('editor').classList.remove('hidden');$('editDay').setAttribute('aria-expanded','true');$('editDay').textContent='Fechar edição';renderEditor()}
+function closeEditor(){draft=null;$('editor').classList.add('hidden');$('editor').innerHTML='';$('blocks').classList.remove('hidden');$('addForm').classList.remove('hidden');$('editDay').setAttribute('aria-expanded','false');$('editDay').textContent='Editar tarefas'}
+function renderEditor(){
+  const dn=DIAS[cur.getDay()];
+  let h=`<div class="note">Editando as tarefas fixas de <b>${dn.toLowerCase()}</b>. As mudanças valem para tod${cur.getDay()===0||cur.getDay()===6?'o':'a'} ${dn.toLowerCase()} daqui para frente.</div>`;
+  draft.forEach((b,bi)=>{
+    h+=`<div class="eb"><div class="ehead"><label class="hidden" for="h${bi}">Início</label><input type="text" id="h${bi}" data-b="${bi}" data-f="h" value="${esc(b.h)}" placeholder="08:00" maxlength="12"><span class="sp">até</span><label class="hidden" for="f${bi}">Fim</label><input type="text" id="f${bi}" data-b="${bi}" data-f="f" value="${esc(b.f||'')}" placeholder="10:00" maxlength="12"><button type="button" class="small" data-rmb="${bi}">Remover bloco</button></div>`;
+    (b.tasks||[]).forEach((x,ti)=>{h+=`<div class="erow"><label class="hidden" for="t${bi}-${ti}">Tarefa</label><input type="text" id="t${bi}-${ti}" data-b="${bi}" data-t="${ti}" value="${esc(x.t)}" maxlength="120" placeholder="Descreva a tarefa"><button type="button" class="small" data-rmt="${bi}-${ti}" aria-label="Remover tarefa">Remover</button></div>`});
+    h+=`<button type="button" class="small" data-addt="${bi}">+ Tarefa neste horário</button></div>`;
+  });
+  h+=`<div class="ebar"><button type="button" class="small" id="addBlock">+ Novo horário</button></div><div class="ebar"><button type="button" class="primary" id="saveSched">Salvar tarefas</button><button type="button" id="cancelSched">Cancelar</button><button type="button" id="resetSched">Voltar ao cronograma original</button></div>`;
+  $('editor').innerHTML=h;
+}
+$('editDay').addEventListener('click',()=>draft?closeEditor():openEditor());
+$('editor').addEventListener('input',e=>{const t=e.target,b=t.dataset.b;if(b===undefined||!draft)return;if(t.dataset.f)draft[b][t.dataset.f]=t.value;else if(t.dataset.t!==undefined)draft[b].tasks[t.dataset.t].t=t.value});
+$('editor').addEventListener('click',e=>{const t=e.target.closest('button');if(!t||!draft)return;const d=t.dataset;
+  if(d.rmb!==undefined){draft.splice(Number(d.rmb),1);renderEditor()}
+  else if(d.rmt){const [b,i]=d.rmt.split('-').map(Number);draft[b].tasks.splice(i,1);renderEditor()}
+  else if(d.addt!==undefined){draft[d.addt].tasks.push({id:uid(),t:''});renderEditor();const ins=$('editor').querySelectorAll(`input[data-b="${d.addt}"][data-t]`);ins[ins.length-1]&&ins[ins.length-1].focus()}
+  else if(t.id==='addBlock'){draft.push({h:'',f:'',tasks:[{id:uid(),t:''}]});renderEditor()}
+  else if(t.id==='cancelSched')closeEditor();
+  else if(t.id==='resetSched'){const c={...custom};delete c[String(cur.getDay())];custom=c;write('config/cronograma',{dias:c});closeEditor();renderDay();renderWeek()}
+  else if(t.id==='saveSched'){const clean=draft.map(b=>({h:b.h.trim()||'—',f:(b.f||'').trim(),tasks:b.tasks.map(x=>({id:x.id,t:x.t.trim()})).filter(x=>x.t)})).filter(b=>b.tasks.length);
+    custom={...custom,[String(cur.getDay())]:clean};write('config/cronograma',{dias:custom});closeEditor();renderDay();renderWeek()}
+});
+function saveDay(){write(`dias/${key(cur)}`,{semana:key(monday(cur)),done:dayDoc.done||{},extras:dayDoc.extras||[]});renderDay();weekDays[key(cur)]=JSON.parse(JSON.stringify(dayDoc));renderWeek()}
+function saveWeek(){write(`semanas/${key(monday(cur))}`,{vals:weekVals});renderWeek()}
+
+$('blocks').addEventListener('change',e=>{const t=e.target;dayDoc=JSON.parse(JSON.stringify(dayDoc));dayDoc.done=dayDoc.done||{};dayDoc.extras=dayDoc.extras||[];
+  if(t.dataset.id){if(t.checked)dayDoc.done[t.dataset.id]=true;else delete dayDoc.done[t.dataset.id]}
+  if(t.dataset.x){const x=dayDoc.extras.find(x=>x.id===t.dataset.x);if(x)x.done=t.checked}
+  saveDay()});
+$('blocks').addEventListener('click',e=>{const id=e.target.dataset&&e.target.dataset.del;if(!id)return;e.preventDefault();dayDoc=JSON.parse(JSON.stringify(dayDoc));dayDoc.extras=(dayDoc.extras||[]).filter(x=>x.id!==id);saveDay()});
+$('addForm').addEventListener('submit',e=>{e.preventDefault();const v=$('newTask').value.trim();if(!v)return;dayDoc=JSON.parse(JSON.stringify(dayDoc));dayDoc.extras=(dayDoc.extras||[]).concat({id:'x'+Date.now().toString(36),t:v,done:false});$('newTask').value='';saveDay()});
+$('metrics').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;weekVals={...weekVals,[b.dataset.k]:Math.max(0,Number(weekVals[b.dataset.k]||0)+Number(b.dataset.d))};saveWeek()});
+$('metrics').addEventListener('change',e=>{const k=e.target.dataset.set;if(!k)return;weekVals={...weekVals,[k]:Math.max(0,Number(e.target.value)||0)};saveWeek()});
+$('week').addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(!b)return;const [y,m,d]=b.dataset.day.split('-').map(Number);go(new Date(y,m-1,d,12))});
+$('editBtn').addEventListener('click',()=>{const f=$('goalForm'),open=f.classList.toggle('hidden');$('editBtn').setAttribute('aria-expanded',String(!open))});
+$('goalForm').addEventListener('submit',e=>{e.preventDefault();const g={};METRICS.forEach(mt=>g[mt.k]=Math.max(0,Number($('g-'+mt.k).value)||0));goals=g;write('config/metas',{metas:g});$('goalForm').classList.add('hidden');$('editBtn').setAttribute('aria-expanded','false');renderWeek()});
+$('prev').addEventListener('click',()=>go(addDays(cur,-1)));
+$('next').addEventListener('click',()=>go(addDays(cur,1)));
+$('today').addEventListener('click',()=>{const t=new Date();t.setHours(12,0,0,0);go(t)});
+
+function arm(){clearTimeout(timer);timer=setTimeout(()=>setStatus('Os dados ainda não carregaram; o que aparece pode estar desatualizado.',true),10000)}
+function subscribe(){
+  if(!db)return;
+  const dk=key(cur), wk=key(monday(cur));
+  if(unDay)unDay(); arm();
+  unDay=db.doc(`dias/${dk}`).onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(timer);setStatus('Dados salvos neste navegador')}
+    dayDoc=s.exists?JSON.parse(JSON.stringify(s.data())):{done:{},extras:[]};renderDay()},e=>{clearTimeout(timer);setStatus('Não foi possível carregar este dia.',true)});
+  if(unWeek&&unWeek.wk===wk)return;
+  if(unWeek)unWeek.stop(); if(unDays)unDays();
+  const s1=db.doc(`semanas/${wk}`).onSnapshot(s=>{weekVals=s.exists?{...(s.data().vals||{})}:{};renderWeek()},()=>{});
+  unDays=db.collection('dias').where('semana','==',wk).onSnapshot(q=>{weekDays={};q.docs.forEach(d=>weekDays[d.id]=d.data());renderWeek()},()=>{});
+  unWeek={wk,stop:s1};
+}
+function go(d){if(draft)closeEditor();cur=d;dayDoc={done:{},extras:[]};renderDay();renderWeek();subscribe()}
+
+// Armazenamento local (localStorage): os dados ficam salvos neste navegador e neste aparelho.
+function localDB(){
+  try{localStorage.setItem('rw:test','1');localStorage.removeItem('rw:test')}catch(e){return null}
+  const P='rw:', subs=new Set(), notify=()=>subs.forEach(f=>f());
+  window.addEventListener('storage',notify);
+  const snap=(id,v)=>({id,exists:v!=null,data:()=>v==null?undefined:JSON.parse(v),metadata:{fromCache:false,hasPendingWrites:false}});
+  const listen=fire=>{subs.add(fire);setTimeout(fire,0);return()=>subs.delete(fire)};
+  return{
+    doc(p){return{
+      async get(){return snap(p.split('/').pop(),localStorage.getItem(P+p))},
+      async set(d){localStorage.setItem(P+p,JSON.stringify(d));notify()},
+      onSnapshot(next){return listen(()=>next(snap(p.split('/').pop(),localStorage.getItem(P+p))))}
+    }},
+    collection(c){return{where(f,op,val){return{onSnapshot(next){return listen(()=>{const docs=[];
+      for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(P+c+'/')){const v=localStorage.getItem(k),o=JSON.parse(v);if(o&&o[f]===val)docs.push(snap(k.slice(P.length+c.length+1),v))}}
+      next({docs,size:docs.length,empty:!docs.length,metadata:{fromCache:false}})})}}}}}
+  };
+}
+renderDay();renderWeek();
+(async()=>{
+  db=localDB();
+  if(!db){setStatus('Este navegador bloqueou o armazenamento local: as marcações desta visita não serão salvas.',true);return}
+  db.doc('config/cronograma').onSnapshot(s=>{custom=s.exists?JSON.parse(JSON.stringify(s.data().dias||{})):{};if(!draft){renderDay();renderWeek()}},()=>{});
+  db.doc('config/metas').onSnapshot(s=>{goals=s.exists?{...(s.data().metas||{})}:{};renderWeek()},()=>{});
+  subscribe();
+})();
+}
+</script>
+</body>
+</html>
